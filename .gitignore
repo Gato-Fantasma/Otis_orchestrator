@@ -156,7 +156,8 @@ activemq-data/
 .envrc
 .venv
 env/
-venv/
+.venv/
+__pycache__/
 ENV/
 env.bak/
 venv.bak/

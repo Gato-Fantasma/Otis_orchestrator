@@ -10,7 +10,7 @@ load_dotenv()
 OLLAMA_URL = "http://localhost:11434/api/chat"
 OLLAMA_MODELO = os.getenv("OLLAMA_MODELO", "llama3.2:3b")
 GEMINI_CHAVE = os.getenv("GEMINI_API_KEY")
-GEMINI_MODELO = os.getenv("GEMINI_MODELO", "gemini-2.5-flash")
+GEMINI_MODELO = os.getenv("GEMINI_MODELO", "gemini-3.8-flash-tts")
  
 PROMPT_CLASSIFICACAO = """Você é um classificador. Leia a mensagem do usuário e responda APENAS uma palavra:
 SIMPLES - saudação, conversa curta ou pergunta de fato simples.
@@ -43,13 +43,13 @@ def chamar_gemini(texto):
     )
     resposta.raise_for_status()
     return resposta.json()["candidates"][0]["content"]["parts"][0]["text"]
-
+ 
 CHAMADAS = {"bmo": chamar_ollama, "gemini": chamar_gemini}
-
 
 def primeira_linha(erro):
     return str(erro).splitlines()[0]
- 
+
+
 def classificar(mensagem):
     inicio = time.perf_counter()
     resposta = chamar_ollama(PROMPT_CLASSIFICACAO.format(mensagem=mensagem))
@@ -71,31 +71,17 @@ def main():
         if not mensagem:
             continue
  
-        try:
-            destino, tempo_classificacao = classificar(mensagem)
-            print(f"[BMO classificou em {tempo_classificacao:.2f}s -> {destino}]")
-        except (httpx.HTTPError, KeyError) as erro:
-            destino = "gemini"
-            print(f"[BMO não conseguiu classificar: {primeira_linha(erro)} -> usando gemini]")
-
-        reserva = "gemini" if destino == "bmo" else "bmo"
-        resposta = None
-
-        for ia in (destino, reserva):
-            try:
-                inicio = time.perf_counter()
-                resposta = CHAMADAS[ia](mensagem)
-                break
-            except (httpx.HTTPError, KeyError) as erro:
-                print(f"[{ia} falhou: {primeira_linha(erro)}]")
-
-        if resposta is None:
-            print("\nNenhuma IA conseguiu responder. Tente de novo.")
-            continue
-
+        destino, tempo_classificacao = classificar(mensagem)
+        print(f"[BMO classificou em {tempo_classificacao:.2f}s -> {destino}]")
+ 
+        inicio = time.perf_counter()
+        if destino == "bmo":
+            resposta = chamar_ollama(mensagem)
+        else:
+            resposta = chamar_gemini(mensagem)
         tempo_resposta = time.perf_counter() - inicio
-        aviso = f", fallback porque {destino} falhou" if ia != destino else ""
-        print(f"\nvia {ia} ({tempo_resposta:.2f}s{aviso}): {resposta}")
+ 
+        print(f"\nvia {destino} ({tempo_resposta:.2f}s): {resposta}")
  
  
 if __name__ == "__main__":
